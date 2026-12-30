@@ -1,0 +1,6 @@
+config.json
+out/
+ledger_known.json
+*.bak
+node_modules/
+.DS_Store

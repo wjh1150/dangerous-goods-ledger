@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>危险品台账回填</title>
+<style>
+  :root{
+    --bg:#f3f5f9;
+    --card:#ffffff;
+    --line:#e3e8ef;
+    --text:#1c2430;
+    --muted:#6b7787;
+    --accent:#1f6feb;
+    --accent-soft:#eaf2ff;
+    --ok:#18794e;
+    --ok-soft:#e8f6ee;
+    --warn:#9a6700;
+    --warn-soft:#fff6dd;
+    --err:#c0392b;
+    --err-soft:#fdecea;
+    --radius:12px;
+    --shadow:0 1px 2px rgba(16,24,40,.05),0 4px 14px rgba(16,24,40,.04);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 20px 60px}
+  header.top{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-bottom:18px}
+  .brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+  .logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#1f6feb,#3aa0ff);display:grid;place-items:center;color:#fff;font-weight:700;font-size:17px;letter-spacing:.5px;box-shadow:0 4px 12px rgba(31,111,235,.28)}
+  h1{font-size:19px;margin:0;font-weight:650;letter-spacing:.2px}
+  .sub{font-size:12px;color:var(--muted);margin-top:1px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;color:var(--muted);white-space:nowrap}
+  .chip .dot{width:7px;height:7px;border-radius:50%;background:#c2cad6}
+  .chip.ok{color:var(--ok);border-color:#bfe3cd;background:var(--ok-soft)}
+  .chip.ok .dot{background:var(--ok)}
+  .chip.bad{color:var(--err);border-color:#f3c4bd;background:var(--err-soft)}
+  .chip.bad .dot{background:var(--err)}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:16px}
+  .card-head{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+  .step{width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
+  .card-title{font-size:15px;font-weight:650}
+  .card-desc{font-size:12px;color:var(--muted);margin-left:2px}
+
+  .grid{display:grid;gap:12px 14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  .field input,.field select{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;color:var(--text);background:#fff;outline:none;transition:border-color .15s,box-shadow .15s}
+  .field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(31,111,235,.12)}
+  .field .hint{font-size:11px;color:var(--muted);margin-top:4px}
+  .field-grow{grid-column:span 2}
+  @media (max-width:680px){.field-grow{grid-column:span 1}}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--text);font:inherit;font-weight:550;cursor:pointer;transition:all .15s;white-space:nowrap;user-select:none}
+  .btn:hover{border-color:#c8d2e0;background:#f8fafc}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 3px 10px rgba(31,111,235,.24)}
+  .btn.primary:hover{background:#1a61d1;border-color:#1a61d1}
+  .btn.ok{background:var(--ok);border-color:var(--ok);color:#fff;box-shadow:0 3px 10px rgba(24,121,78,.22)}
+  .btn.ok:hover{background:#146a43}
+  .btn.ghost{color:var(--accent);border-color:#cfe0fb;background:var(--accent-soft)}
+  .btn.ghost:hover{background:#dcebff}
+  .btn.sm{height:30px;padding:0 11px;font-size:12.5px;border-radius:7px}
+  .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .actions .spacer{flex:1}
+
+  .pw{position:relative}
+  .pw input{padding-right:52px}
+  .pw button{position:absolute;right:4px;top:4px;height:28px;padding:0 8px;border:0;background:transparent;color:var(--muted);font-size:12px;cursor:pointer;border-radius:6px}
+  .pw button:hover{background:#f0f3f7;color:var(--text)}
+
+  .summary{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:12px;min-height:26px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 10px;border-radius:999px;background:#f3f6fa;color:#435061}
+  .pill b{font-weight:650;color:var(--text)}
+  .pill.pending{background:var(--warn-soft);color:var(--warn)}
+  .pill.pending b{color:var(--warn)}
+  .pill.done{background:var(--ok-soft);color:var(--ok)}
+  .pill.done b{color:var(--ok)}
+  .pill.err{background:var(--err-soft);color:var(--err)}
+  .pill.err b{color:var(--err)}
+  .sum-text{font-size:13px;color:var(--muted)}
+
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:0}
+  .tab{padding:9px 14px;font-size:13px;color:var(--muted);cursor:pointer;border:0;background:none;border-bottom:2px solid transparent;margin-bottom:-1px;font-family:inherit}
+  .tab:hover{color:var(--text)}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+  .tab .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:#eef2f7;color:#5b6878;font-size:11px;line-height:18px;text-align:center}
+  .tab.active .cnt{background:var(--accent-soft);color:var(--accent)}
+
+  .table-wrap{overflow:auto;border:1px solid var(--line);border-top:0;border-radius:0 0 var(--radius) var(--radius);max-height:520px;background:#fff}
+  table{border-collapse:collapse;width:100%;min-width:900px;font-size:13px}
+  th,td{padding:9px 11px;text-align:left;border-bottom:1px solid #eef1f6;vertical-align:top}
+  th{position:sticky;top:0;background:#f8fafc;color:#5a6676;font-weight:600;font-size:12px;white-space:nowrap;z-index:1;border-bottom:1px solid var(--line)}
+  tbody tr:hover{background:#fafcff}
+  tbody tr:last-child td{border-bottom:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .mono{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:12.5px}
+  .nowrap{white-space:nowrap}
+  .tag{display:inline-flex;align-items:center;padding:1.5px 8px;border-radius:999px;font-size:11.5px;font-weight:550;white-space:nowrap}
+  .tag.pending{background:var(--warn-soft);color:var(--warn)}
+  .tag.known{background:#eef2f7;color:#5b6878}
+  .tag.done{background:var(--ok-soft);color:var(--ok)}
+  .tag.fail{background:var(--err-soft);color:var(--err)}
+  .tag.issue{background:#eef6ff;color:#2a5fb8}
+  .remark{max-width:280px;color:#44505f;word-break:break-all}
+  .ellipsis{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .table-wrap.box{border:1px solid var(--line);border-radius:var(--radius);margin-top:12px;max-height:380px}
+  .table-wrap.box table{min-width:760px}
+
+  .empty{padding:38px 16px;text-align:center;color:var(--muted)}
+  .empty .e-icon{font-size:26px;margin-bottom:6px;opacity:.7}
+  .empty .e-sub{font-size:12px;margin-top:4px;color:#8a95a3}
+
+  .log{margin-top:14px;background:#0f172a;color:#dbe5f1;border-radius:10px;padding:12px 14px;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-all;display:none}
+  .log.show{display:block}
+  .log .l-ok{color:#6ee7a8}
+  .log .l-err{color:#fca5a5}
+  .log .l-dim{color:#8ea1b8}
+
+  .banner{display:none;background:var(--warn-soft);border:1px solid #f0d79a;color:#7a5a00;border-radius:10px;padding:11px 14px;margin-bottom:16px;font-size:13px}
+  .banner.show{display:block}
+  .banner code{background:#fff7e0;border:1px solid #eed99c;border-radius:4px;padding:1px 6px;font-family:ui-monospace,Consolas,monospace;color:#6b4f00}
+  .banner a{color:#7a5a00;font-weight:600}
+
+  .toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,20px);background:#182231;color:#fff;font-size:13px;padding:10px 16px;border-radius:9px;box-shadow:0 8px 26px rgba(0,0,0,.24);opacity:0;pointer-events:none;transition:all .22s;z-index:99;max-width:80vw;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast.err{background:#8f2b20}
+  .toast.ok{background:#146a43}
+
+  .foot{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.8}
+  .foot code{font-family:ui-monospace,Consolas,monospace;background:#eef2f7;border-radius:4px;padding:1px 5px;font-size:11.5px}
+  .spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;display:inline-block;animation:sp .7s linear infinite;vertical-align:-2px}
+  .btn:not(.primary):not(.ok) .spin{border-color:rgba(31,111,235,.25);border-top-color:var(--accent)}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  .progress{display:none;margin-top:14px}
+  .progress.show{display:block}
+  .progress .pbar{height:8px;border-radius:999px;background:#e8eef7;overflow:hidden}
+  .progress .pfill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#1f6feb,#3aa0ff);transition:width .3s ease}
+  .progress .ptext{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);margin-top:6px}
+  .progress .ppct{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .progress.indet .pfill{width:35%;animation:indet 1.1s ease-in-out infinite}
+  @keyframes indet{0%{margin-left:-35%}100%{margin-left:100%}}
+  .progress.done .pfill{background:linear-gradient(90deg,#18794e,#2fbf71)}
+  .progress.err .pfill{background:linear-gradient(90deg,#c0392b,#e05a4b)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">DG</div>
+      <div>
+        <h1>危险品台账回填</h1>
+        <div class="sub">货站收运检查记录 → 金山文档《危险品收运台账.xlsx》</div>
+      </div>
+    </div>
+    <div class="chips">
+      <span class="chip" id="chipBridge"><span class="dot"></span>本地服务</span>
+      <span class="chip" id="chipAuth"><span class="dot"></span>金山文档授权</span>
+      <span class="chip" id="chipKnown"><span class="dot"></span>台账快照 <b id="knownNum">-</b></span>
+    </div>
+  </header>
+
+  <div class="banner" id="banner">
+    未连接本地服务：请先双击程序目录里的 <code>启动.bat</code>，它会启动本地服务并打开本页面。
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <span class="step">1</span>
+      <span class="card-title">货站连接与扫描条件</span>
+      <span class="card-desc">读取货站「收运检查记录」，识别危险品运单</span>
+    </div>
+    <div class="grid">
+      <div class="field">
+        <label>开始日期</label>
+        <input type="date" id="from">
+      </div>
+      <div class="field">
+        <label>结束日期</label>
+        <input type="date" id="to">
+      </div>
+      <div class="field">
+        <label>航班号（可选）</label>
+        <input type="text" id="flight" placeholder="如 JG2109，留空=全部航班" autocomplete="off">
+        <div class="hint">只筛选该航班，例如国际出港 JG2109</div>
+      </div>
+      <div class="field">
+        <label>货站接口地址</label>
+        <input type="text" id="cargoBase" placeholder="http://61.145.253.220:7799" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>货站用户编码 userCode</label>
+        <input type="text" id="userCode" placeholder="如 2717757" autocomplete="off">
+      </div>
+      <div class="field field-grow">
+        <label>货站登录 token</label>
+        <div class="pw">
+          <input type="password" id="cargoToken" placeholder="货站登录后获取的 token" autocomplete="off">
+          <button type="button" id="btnTogglePw">显示</button>
+        </div>
+        <div class="hint">从货站系统登录信息里复制；过期后接口会提示「登录已失效」，换新 token 即可</div>
+      </div>
+    </div>
+    <div class="actions" style="margin-top:16px">
+      <button class="btn" id="btnSaveCfg" type="button">保存连接配置</button>
+      <button class="btn primary" id="btnScan" type="button">扫描识别危险品运单</button>
+      <span class="spacer"></span>
+      <span class="sum-text" id="scanHint">默认扫描昨天和今天</span>
+    </div>
+    <div class="progress" id="scanProg">
+      <div class="pbar"><div class="pfill" id="scanFill"></div></div>
+      <div class="ptext"><span id="scanProgText"></span><span class="ppct" id="scanProgPct"></span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <span class="step">2</span>
+      <span class="card-title">识别结果</span>
+      <span class="card-desc" id="resultDesc">尚未扫描</span>
+    </div>
+
+    <div class="summary" id="summary" style="display:none"></div>
+
+    <div class="tabs" id="tabs" style="display:none">
+      <button class="tab active" data-tab="pending" type="button">待回填<span class="cnt" id="cntPending">0</span></button>
+      <button class="tab" data-tab="known" type="button">已在台账<span class="cnt" id="cntKnown">0</span></button>
+      <button class="tab" data-tab="all" type="button">全部危险品<span class="cnt" id="cntAll">0</span></button>
+    </div>
+    <div class="table-wrap" id="tableWrap">
+      <div class="empty">
+        <div class="e-icon">📋</div>
+        <div>点上方「扫描识别危险品运单」开始</div>
+        <div class="e-sub">识别规则：货站「是否危险品=是」，或挂有锂电池 / 非放射性危险品 / 干冰检查单</div>
+      </div>
+    </div>
+
+    <div class="actions" style="margin-top:16px">
+      <button class="btn ok" id="btnPush" type="button" disabled>写入金山文档</button>
+      <button class="btn" id="btnCopyTsv" type="button" disabled>复制 TSV</button>
+      <button class="btn" id="btnDownTsv" type="button" disabled>下载 TSV</button>
+      <span class="spacer"></span>
+      <span class="sum-text" id="writeHint"></span>
+    </div>
+
+    <div class="log" id="log"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <span class="step">3</span>
+      <span class="card-title">与金山文档对比</span>
+      <span class="card-desc" id="cmpDesc">实时读取线上台账，核对本地快照与扫描结果</span>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="btnCompare" type="button">读取金山文档并对比</button>
+      <button class="btn" id="btnSyncKnown" type="button" disabled>用线上台账更新本地快照</button>
+      <span class="spacer"></span>
+      <span class="sum-text" id="cmpHint">只读操作，不会修改表格</span>
+    </div>
+    <div class="progress" id="cmpProg">
+      <div class="pbar"><div class="pfill" id="cmpFill"></div></div>
+      <div class="ptext"><span id="cmpProgText"></span><span class="ppct" id="cmpProgPct"></span></div>
+    </div>
+    <div class="summary" id="cmpSummary" style="display:none;margin-top:14px"></div>
+    <div id="cmpBody"></div>
+  </section>
+
+  <div class="foot">
+    写入目标：<b id="targetText">《危险品收运台账.xlsx》Sheet1</b>（按收运时间自动插入到对应日期位置）。
+    UN编号 / 类别 / 符合包装说明 / 入库出库时间 / 图片 在货站收运记录里没有，写入后为空白，需人工补录。
+    每次写入成功的运单号会存入 <code>ledger_known.json</code>，重复运行不会重复追加。
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* 本地服务地址：由 bridge_server 托管时用相对路径；直接双击 HTML 时连本机 8765 */
+  var API = (location.protocol === 'http:' || location.protocol === 'https:') ? '' : 'http://127.0.0.1:8765';
+
+  var S = {
+    state: null,
+    scan: null,
+    cmp: null,        /* 金山文档对比结果 */
+    tab: 'pending',
+    results: {},      /* wb -> {ok, msg, skipped} */
+    busy: false
+  };
+
+  function $(id){ return document.getElementById(id); }
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];
+    });
+  }
+  function pad2(n){ return ('0'+n).slice(-2); }
+  function ymd(d){ return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
+  function todayStr(){ var d = new Date(); d.setHours(0,0,0,0); return ymd(d); }
+  function yestStr(){ var d = new Date(); d.setDate(d.getDate()-1); return ymd(d); }
+
+  var toastTimer = null;
+  function toast(msg, kind){
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (kind ? ' ' + kind : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.className = 'toast'; }, 3200);
+  }
+  function logLine(msg, kind){
+    var el = $('log');
+    el.classList.add('show');
+    var span = document.createElement('span');
+    span.className = kind === 'ok' ? 'l-ok' : (kind === 'err' ? 'l-err' : 'l-dim');
+    var time = new Date().toTimeString().slice(0,8);
+    span.textContent = '[' + time + '] ' + msg + '\n';
+    el.appendChild(span);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  async function api(path, opt){
+    opt = opt || {};
+    var url = API + path;
+    var init = { method: opt.method || 'GET', headers: {}, cache: 'no-store' };
+    if (opt.body !== undefined){
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(opt.body);
+    }
+    var res;
+    try { res = await fetch(url, init); }
+    catch(e1){
+      /* 服务正在重启时重试一次 */
+      await new Promise(function(r){ setTimeout(r, 700); });
+      try { res = await fetch(url, init); }
+      catch(e2){ throw new Error('连接不到本地服务（' + (API || location.origin) + '），请确认 启动.bat 的黑色窗口还在运行'); }
+    }
+    var text = await res.text();
+    var j;
+    try { j = JSON.parse(text); } catch(e){ throw new Error('本地服务返回异常（HTTP ' + res.status + '）'); }
+    if (j && j.ok === false && j.error) throw new Error(j.error);
+    return j;
+  }
+
+  /* ---------- 进度条 ---------- */
+  function progSet(prefix, pct, text, state){
+    var box = $(prefix + 'Prog');
+    box.classList.add('show');
+    box.classList.remove('indet', 'done', 'err');
+    if (state) box.classList.add(state);
+    var fill = $(prefix + 'Fill');
+    if (state === 'indet'){
+      fill.style.width = '';
+      $(prefix + 'ProgPct').textContent = '';
+    } else {
+      var p = Math.max(0, Math.min(100, pct));
+      fill.style.width = p + '%';
+      $(prefix + 'ProgPct').textContent = Math.round(p) + '%';
+    }
+    if (text !== undefined) $(prefix + 'ProgText').textContent = text || '';
+  }
+  function progHide(prefix, delay){
+    var box = $(prefix + 'Prog');
+    var hide = function(){ box.classList.remove('show', 'indet', 'done', 'err'); };
+    if (delay) setTimeout(hide, delay); else hide();
+  }
+
+  /* 流式接口：逐行读取 NDJSON 进度与最终结果 */
+  async function apiStream(path, body, onEvent){
+    var res;
+    try {
+      res = await fetch(API + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify(body || {})
+      });
+    } catch(e1){
+      /* 服务正在重启时重试一次 */
+      await new Promise(function(r){ setTimeout(r, 700); });
+      try {
+        res = await fetch(API + path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          body: JSON.stringify(body || {})
+        });
+      } catch(e2){ throw new Error('连接不到本地服务（' + (API || location.origin) + '），请确认 启动.bat 的黑色窗口还在运行'); }
+    }
+    if (!res.ok) throw new Error('本地服务返回异常（HTTP ' + res.status + '）');
+    if (!res.body || !res.body.getReader){
+      /* 旧浏览器不支持流式读取，退回一次性解析 */
+      var txt = await res.text();
+      var lines0 = txt.split('\n');
+      var res0 = null;
+      for (var i0 = 0; i0 < lines0.length; i0++){
+        var ln0 = lines0[i0].trim();
+        if (!ln0) continue;
+        var j0;
+        try { j0 = JSON.parse(ln0); } catch(e){ continue; }
+        if (j0.type === 'result') res0 = j0.result;
+        else if (j0.type === 'error') throw new Error(j0.error || '读取失败');
+        else if (onEvent) onEvent(j0);
+      }
+      if (!res0) throw new Error('本地服务返回异常');
+      return res0;
+    }
+    var reader = res.body.getReader();
+    var dec = new TextDecoder('utf-8');
+    var buf = '', result = null, errMsg = null;
+    var handleLine = function(line){
+      line = line.trim();
+      if (!line) return;
+      var j;
+      try { j = JSON.parse(line); } catch(e){ return; }
+      if (j.type === 'result') result = j.result;
+      else if (j.type === 'error') errMsg = j.error || '读取失败';
+      else if (onEvent) onEvent(j);
+    };
+    for (;;){
+      var chunk = await reader.read();
+      if (chunk.done) break;
+      buf += dec.decode(chunk.value, { stream: true });
+      var idx;
+      while ((idx = buf.indexOf('\n')) >= 0){
+        handleLine(buf.slice(0, idx));
+        buf = buf.slice(idx + 1);
+        if (errMsg) break;
+      }
+      if (errMsg) break;
+    }
+    if (buf.trim()) handleLine(buf);
+    if (errMsg) throw new Error(errMsg);
+    if (!result) throw new Error('本地服务返回异常（无结果）');
+    return result;
+  }
+
+  function renderState(st){
+    S.state = st;
+    $('cargoBase').value = st.cargoBase || '';
+    $('userCode').value = st.userCode || '';
+    var tokEl = $('cargoToken');
+    tokEl.value = '';
+    tokEl.placeholder = st.hasCargoToken ? '已配置（留空则不改）' : '货站登录后获取的 token';
+    $('knownNum').textContent = st.knownCount || 0;
+    var chipBridge = $('chipBridge');
+    chipBridge.className = 'chip ok';
+    chipBridge.innerHTML = '<span class="dot"></span>本地服务正常';
+    $('banner').classList.remove('show');
+    var chipAuth = $('chipAuth');
+    if (st.auth && st.auth.ok){
+      chipAuth.className = 'chip ok';
+      chipAuth.innerHTML = '<span class="dot"></span>金山文档已授权';
+    } else {
+      chipAuth.className = 'chip bad';
+      chipAuth.title = (st.auth && st.auth.msg) || '';
+      chipAuth.innerHTML = '<span class="dot"></span>金山文档未授权';
+    }
+    var kd = st.kdocs || {};
+    if (kd.fileName) $('targetText').textContent = '《' + kd.fileName + '》' + (kd.sheetName || 'Sheet1');
+  }
+
+  async function loadState(){
+    try {
+      var st = await api('/api/state');
+      renderState(st);
+    } catch(e){
+      var c = $('chipBridge');
+      c.className = 'chip bad';
+      c.innerHTML = '<span class="dot"></span>本地服务未连接';
+      $('banner').classList.add('show');
+    }
+  }
+
+  /* ---------- 扫描 ---------- */
+  function countDays(from, to){
+    var n = 0, d = new Date(from + 'T00:00:00');
+    while (ymd(d) <= to && n < 400){ n++; d.setDate(d.getDate() + 1); }
+    return Math.max(n, 1);
+  }
+  async function doScan(){
+    if (S.busy) return;
+    var from = $('from').value, to = $('to').value, flight = $('flight').value.trim().toUpperCase();
+    if (!from || !to){ toast('请先选择开始和结束日期', 'err'); return; }
+    if (from > to){ toast('开始日期不能晚于结束日期', 'err'); return; }
+    S.busy = true;
+    S.results = {};
+    var btn = $('btnScan');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span> 正在扫描…';
+    var totalDays = countDays(from, to);
+    progSet('scan', 0, '准备读取货站收运检查记录（共 ' + totalDays + ' 天）…');
+    $('scanHint').textContent = '正在读取货站收运检查记录…';
+    $('log').innerHTML = '';
+    $('log').classList.remove('show');
+    logLine('开始扫描 ' + from + ' ~ ' + to + (flight ? ' 航班 ' + flight : ''));
+    try {
+      var r = await apiStream('/api/scan-stream', { from:from, to:to, flight:flight }, function(ev){
+        if (ev.type !== 'progress') return;
+        if (ev.phase === 'day-start'){
+          progSet('scan', (ev.done / ev.total) * 55,
+            '正在读取 ' + ev.date + ' 收运检查记录（已完成 ' + ev.done + '/' + ev.total + ' 天）…');
+          $('scanHint').textContent = '正在读取 ' + ev.date + '（已完成 ' + ev.done + '/' + ev.total + ' 天）…';
+        } else if (ev.phase === 'day-done'){
+          progSet('scan', (ev.done / ev.total) * 55,
+            '已读取 ' + ev.done + '/' + ev.total + ' 天：累计运单 ' + ev.scanned + ' 票，危险品 ' + ev.danger + ' 票' +
+            (ev.error ? '（' + ev.date + ' 读取失败）' : ''));
+        } else if (ev.phase === 'detail-start'){
+          progSet('scan', 58, '正在并发读取 ' + ev.total + ' 票危险品的运单详情…');
+          $('scanHint').textContent = '正在读取运单详情（' + ev.total + ' 票）…';
+        } else if (ev.phase === 'detail-done'){
+          progSet('scan', 58 + (ev.done / ev.total) * 37,
+            '读取运单详情 ' + ev.done + '/' + ev.total + '（' + ev.waybill + '）');
+          $('scanHint').textContent = '正在读取运单详情 ' + ev.done + '/' + ev.total + '…';
+        }
+      });
+      progSet('scan', 100, '读取完成：运单 ' + r.scanned + ' 票，危险品 ' + r.danger + ' 票，待回填 ' + r.pending.length + ' 票', 'done');
+      S.scan = r;
+      S.tab = 'pending';
+      renderScan();
+      logLine('扫描完成：运单 ' + r.scanned + ' 票，危险品 ' + r.danger + ' 票，待回填 ' + r.pending.length + ' 票', 'ok');
+      (r.errors || []).forEach(function(e){ logLine(e.date + ' 读取失败：' + e.msg, 'err'); });
+      (r.pending || []).forEach(function(it){ logLine('待回填 ' + it.waybill + '（' + it.date + ' ' + it.flight + '）' + (it.note ? ' ' + it.note : '')); });
+      if (r.pending && r.pending.length) toast('识别到 ' + r.pending.length + ' 票待回填危险品运单', 'ok');
+      else toast('没有新的待回填危险品运单');
+      progHide('scan', 1800);
+    } catch(e){
+      progSet('scan', 100, '读取失败：' + e.message, 'err');
+      progHide('scan', 5000);
+      logLine('扫描失败：' + e.message, 'err');
+      toast(e.message, 'err');
+      $('scanHint').textContent = '扫描失败';
+    } finally {
+      S.busy = false;
+      btn.disabled = false;
+      btn.innerHTML = '扫描识别危险品运单';
+    }
+  }
+
+  function statusOf(it){
+    if (S.results[it.wb] && S.results[it.wb].ok) return 'done';
+    if (S.results[it.wb] && S.results[it.wb].ok === false) return 'fail';
+    return it.status; /* pending | known */
+  }
+
+  function renderScan(){
+    var r = S.scan;
+    if (!r) return;
+    var all = r.items || [];
+    var pendingLeft = all.filter(function(it){ return it.status === 'pending' && !(S.results[it.wb] && S.results[it.wb].ok); });
+    var knownCnt = all.filter(function(it){ return it.status === 'known' || (S.results[it.wb] && S.results[it.wb].ok); }).length;
+    var doneCnt = all.filter(function(it){ return S.results[it.wb] && S.results[it.wb].ok; }).length;
+    var failCnt = all.filter(function(it){ return S.results[it.wb] && S.results[it.wb].ok === false; }).length;
+
+    $('resultDesc').textContent = r.from + ' ~ ' + r.to + (r.flight ? ' · 航班 ' + r.flight : '');
+    $('summary').style.display = 'flex';
+    var sumHtml = '';
+    sumHtml += '<span class="pill">扫描运单 <b>' + r.scanned + '</b></span>';
+    sumHtml += '<span class="pill">危险品 <b>' + r.danger + '</b></span>';
+    if (pendingLeft.length) sumHtml += '<span class="pill pending">待回填 <b>' + pendingLeft.length + '</b></span>';
+    if (knownCnt) sumHtml += '<span class="pill">已在台账 <b>' + knownCnt + '</b></span>';
+    if (doneCnt) sumHtml += '<span class="pill done">本次已写入 <b>' + doneCnt + '</b></span>';
+    if (failCnt) sumHtml += '<span class="pill err">写入失败 <b>' + failCnt + '</b></span>';
+    (r.errors && r.errors.length ? sumHtml += '<span class="pill err">读取失败日期 <b>' + r.errors.length + '</b></span>' : '');
+    $('summary').innerHTML = sumHtml;
+
+    $('cntPending').textContent = pendingLeft.length;
+    $('cntKnown').textContent = knownCnt;
+    $('cntAll').textContent = all.length;
+    $('tabs').style.display = 'flex';
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(t){
+      t.classList.toggle('active', t.getAttribute('data-tab') === S.tab);
+    });
+
+    var list = all;
+    if (S.tab === 'pending') list = all.filter(function(it){ return it.status === 'pending' && !(S.results[it.wb] && S.results[it.wb].ok); });
+    else if (S.tab === 'known') list = all.filter(function(it){ return it.status === 'known' || (S.results[it.wb] && S.results[it.wb].ok); });
+
+    var wrap = $('tableWrap');
+    if (!list.length){
+      var emptyMsg = S.tab === 'pending' ? '没有待回填运单' : (S.tab === 'known' ? '没有已登记运单' : '没有危险品运单');
+      var emptySub = S.tab === 'pending' && all.length ? '识别出的危险品运单都已在台账中' : '';
+      wrap.innerHTML = '<div class="empty"><div class="e-icon">✅</div><div>' + emptyMsg + '</div><div class="e-sub">' + esc(emptySub) + '</div></div>';
+    } else {
+      var rows = list.map(function(it){
+        var st = statusOf(it);
+        var row = it.row || [];
+        var statusHtml = '';
+        if (st === 'done'){
+          var res = S.results[it.wb] || {};
+          statusHtml = '<span class="tag done">' + (res.skipped ? '已在台账' : '已写入') + '</span>';
+        } else if (st === 'fail'){
+          var rf = S.results[it.wb] || {};
+          statusHtml = '<span class="tag fail" title="' + esc(rf.msg || '') + '">写入失败</span>';
+        } else if (st === 'known'){
+          statusHtml = '<span class="tag known">已在台账</span>';
+        } else {
+          statusHtml = '<span class="tag pending">待回填</span>';
+        }
+        var date = it.date;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(date)) date = date.replace(/-/g,'/');
+        var pcs = row[5] || '-', w = row[6] || '-';
+        var name = row[3] || it.goods || '-';
+        var dest = it.dest || row[11] || '-';
+        var remark = row[12] || '';
+        var note = it.note ? '<div style="color:var(--err);font-size:11.5px;margin-top:2px">' + esc(it.note) + '</div>' : '';
+        var failMsg = (st === 'fail' && S.results[it.wb]) ? '<div style="color:var(--err);font-size:11.5px;margin-top:2px">' + esc(S.results[it.wb].msg || '') + '</div>' : '';
+        return '<tr>' +
+          '<td class="nowrap">' + statusHtml + '</td>' +
+          '<td class="nowrap">' + esc(date) + '</td>' +
+          '<td class="nowrap">' + esc(it.flight || '') + '</td>' +
+          '<td class="mono nowrap">' + esc(it.waybill || '') + '</td>' +
+          '<td><div class="ellipsis" title="' + esc(name) + '">' + esc(name) + '</div>' + note + failMsg + '</td>' +
+          '<td class="num">' + esc(pcs) + '</td>' +
+          '<td class="num">' + esc(w) + '</td>' +
+          '<td class="nowrap">' + esc(dest) + '</td>' +
+          '<td><div class="remark">' + esc(remark || it.checks || '') + '</div></td>' +
+        '</tr>';
+      }).join('');
+      wrap.innerHTML = '<table><thead><tr>' +
+        '<th>状态</th><th>收运日期</th><th>航班号</th><th>运单号</th><th>品名</th>' +
+        '<th class="num">件数</th><th class="num">重量(kg)</th><th>目的站</th><th>备注</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table>';
+    }
+
+    var btnPush = $('btnPush');
+    var canPush = pendingLeft.length > 0 && !S.busy;
+    btnPush.disabled = !canPush;
+    btnPush.textContent = pendingLeft.length ? ('写入金山文档（' + pendingLeft.length + ' 行）') : '写入金山文档';
+    $('btnCopyTsv').disabled = !pendingLeft.length;
+    $('btnDownTsv').disabled = !pendingLeft.length;
+    $('writeHint').textContent = pendingLeft.length ? '将按收运时间自动插入台账对应位置，写入成功的行会记入去重快照' : '';
+    $('scanHint').textContent = r.from + ' ~ ' + r.to + ' 扫描完成';
+  }
+
+  /* ---------- 写入 ---------- */
+  async function doPush(){
+    if (S.busy || !S.scan) return;
+    var list = S.scan.items.filter(function(it){ return it.status === 'pending' && !(S.results[it.wb] && S.results[it.wb].ok); });
+    if (!list.length){ toast('没有待回填运单'); return; }
+    var kdName = (S.state && S.state.kdocs && S.state.kdocs.fileName) || '危险品收运台账.xlsx';
+    if (!confirm('确认把 ' + list.length + ' 行危险品运单写入《' + kdName + '》？\n\n行会按收运时间自动插入到对应日期位置，写入后无法自动撤回，请确认表格当前没有手工新增的行。')) return;
+    S.busy = true;
+    var btn = $('btnPush');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span> 正在写入…';
+    logLine('开始写入金山文档：' + list.length + ' 行');
+    try {
+      var r = await api('/api/push', { method:'POST', body:{ items: list.map(function(it){ return { wb: it.wb, waybill: it.waybill, row: it.row, date: it.date, flight: it.flight }; }) } });
+      var ok = 0, fail = 0;
+      (r.results || []).forEach(function(x){
+        S.results[x.wb] = x;
+        if (x.ok){ ok++; logLine('写入成功 ' + (x.waybill || x.wb) + (x.skipped ? '（' + x.msg + '）' : ''), 'ok'); }
+        else { fail++; logLine('写入失败 ' + (x.waybill || x.wb) + '：' + x.msg, 'err'); }
+      });
+      if (S.state) S.state.knownCount = r.knownCount;
+      $('knownNum').textContent = r.knownCount;
+      S.busy = false;
+      renderScan();
+      if (fail === 0) toast('全部写入成功：' + ok + ' 行', 'ok');
+      else toast('写入完成：成功 ' + ok + ' 行，失败 ' + fail + ' 行', 'err');
+    } catch(e){
+      logLine('写入失败：' + e.message, 'err');
+      toast(e.message, 'err');
+    } finally {
+      S.busy = false;
+      if (S.scan) renderScan();
+    }
+  }
+
+  /* ---------- TSV ---------- */
+  function pendingItems(){
+    if (!S.scan) return [];
+    return S.scan.items.filter(function(it){ return it.status === 'pending' && !(S.results[it.wb] && S.results[it.wb].ok); });
+  }
+  var COLUMNS = ['收运日期','航班号','运单号','品名','UN编号','件数','重量','类别','符合包装说明','入库时间','出库时间','目的站','备注','图片'];
+  function pendingTsv(){
+    var items = pendingItems();
+    var lines = [COLUMNS.join('\t')];
+    items.forEach(function(it){ lines.push((it.row || []).map(function(c){ return String(c == null ? '' : c).replace(/[\t\r\n]+/g, ' '); }).join('\t')); });
+    return lines.join('\r\n');
+  }
+  function copyTsv(){
+    var txt = pendingTsv();
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){ toast('已复制 ' + pendingItems().length + ' 行 TSV，可直接粘贴到金山文档表尾', 'ok'); }, function(){ fallbackCopy(txt); });
+    } else fallbackCopy(txt);
+  }
+  function fallbackCopy(txt){
+    var ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('已复制 TSV', 'ok'); } catch(e){ toast('复制失败，请用下载 TSV', 'err'); }
+    document.body.removeChild(ta);
+  }
+  function downloadTsv(){
+    var txt = pendingTsv();
+    var blob = new Blob(['\ufeff' + txt], { type:'text/tab-separated-values;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '待回填_' + todayStr().replace(/-/g,'') + '.tsv';
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 500);
+    toast('已下载 TSV');
+  }
+
+  /* ---------- 与金山文档对比 ---------- */
+  function fmtTime(iso){
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()) + ' ' +
+      pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
+
+  async function doCompare(){
+    if (S.busy) return;
+    S.busy = true;
+    var btn = $('btnCompare');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span> 正在读取…';
+    $('cmpHint').textContent = '正在读取金山文档线上台账（约几秒）…';
+    progSet('cmp', 5, '准备连接金山文档…');
+    try {
+      var r = await apiStream('/api/compare-stream', {}, function(ev){
+        if (ev.type !== 'progress') return;
+        progSet('cmp', typeof ev.pct === 'number' ? ev.pct : 50, ev.text || '正在读取…');
+        if (ev.text) $('cmpHint').textContent = ev.text;
+      });
+      progSet('cmp', 100, '读取并对比完成：线上 ' + r.uniqueCount + ' 票运单', 'done');
+      progHide('cmp', 1600);
+      S.cmp = r;
+      renderCompare();
+      $('cmpHint').textContent = '对比完成 ' + fmtTime(r.checkedAt).slice(11);
+      toast('对比完成：线上 ' + r.uniqueCount + ' 票运单', 'ok');
+    } catch(e){
+      progSet('cmp', 100, '读取失败：' + e.message, 'err');
+      progHide('cmp', 5000);
+      $('cmpHint').textContent = '对比失败';
+      toast(e.message, 'err');
+    } finally {
+      S.busy = false;
+      btn.disabled = false;
+      btn.innerHTML = '读取金山文档并对比';
+      if (S.cmp) renderCompare();
+    }
+  }
+
+  function renderCompare(){
+    var c = S.cmp;
+    if (!c) return;
+    var onlineSet = {};
+    (c.onlineWbs || []).forEach(function(wb){ onlineSet[wb] = 1; });
+    var scanItems = (S.scan && S.scan.items) ? S.scan.items : [];
+    var scanMiss = scanItems.filter(function(it){ return !onlineSet[it.wb]; });
+
+    var sum = '';
+    sum += '<span class="pill">线上运单 <b>' + c.uniqueCount + '</b></span>';
+    sum += '<span class="pill">线上数据行 <b>' + c.rowCount + '</b></span>';
+    sum += '<span class="pill">本地快照 <b>' + c.snapshotCount + '</b></span>';
+    if (c.onlyOnline.length) sum += '<span class="pill pending">线上新增 <b>' + c.onlyOnline.length + '</b></span>';
+    if (c.onlySnapshot.length) sum += '<span class="pill err">快照多出 <b>' + c.onlySnapshot.length + '</b></span>';
+    if (c.duplicates.length) sum += '<span class="pill err">线上重复 <b>' + c.duplicates.length + '</b></span>';
+    if (scanItems.length){
+      sum += '<span class="pill">扫描危险品 <b>' + scanItems.length + '</b></span>';
+      sum += scanMiss.length
+        ? '<span class="pill pending">线上缺失 <b>' + scanMiss.length + '</b></span>'
+        : '<span class="pill done">扫描项线上已齐 <b>' + scanItems.length + '</b></span>';
+    }
+    $('cmpSummary').style.display = 'flex';
+    $('cmpSummary').innerHTML = sum;
+
+    var diff = [];
+    c.onlyOnline.forEach(function(x){
+      diff.push({ tag:'线上新增', cls:'issue', date:x.date, flight:x.flight, wb:x.waybill || x.wb,
+        note:'线上第 ' + x.excelRow + ' 行，本地快照没有' + (x.remark ? '（' + x.remark + '）' : '') });
+    });
+    c.onlySnapshot.forEach(function(x){
+      diff.push({ tag:'快照多出', cls:'fail', date:x.date, flight:x.flight, wb:x.waybill || x.wb,
+        note:'本地快照有，线上台账里没找到这个运单号' });
+    });
+    c.duplicates.forEach(function(x){
+      diff.push({ tag:'线上重复 ×' + x.count, cls:'pending', date:x.date, flight:x.flight, wb:x.waybill || x.wb,
+        note:'Excel 第 ' + x.excelRows.join('、') + ' 行运单号相同' });
+    });
+    scanMiss.forEach(function(it){
+      diff.push({ tag:'扫描-线上缺失', cls:'pending',
+        date: /^\d{4}-\d{2}-\d{2}$/.test(it.date) ? it.date.replace(/-/g,'/') : it.date,
+        flight: it.flight, wb: it.waybill || it.wb,
+        note:'货站识别为危险品，线上台账没有；扫描状态：' + (it.status === 'pending' ? '待回填' : '快照认为已在台账') });
+    });
+
+    var body = $('cmpBody');
+    if (!diff.length){
+      body.innerHTML = '<div class="empty" style="border:1px solid var(--line);border-radius:var(--radius);margin-top:12px">' +
+        '<div class="e-icon">✅</div>' +
+        '<div>线上台账与本地快照一致' + (scanItems.length ? '，扫描的危险品也都已登记' : '') + '</div>' +
+        '<div class="e-sub">核对时间 ' + esc(fmtTime(c.checkedAt)) + '</div></div>';
+    } else {
+      var rows = diff.map(function(d){
+        return '<tr>' +
+          '<td class="nowrap"><span class="tag ' + d.cls + '">' + esc(d.tag) + '</span></td>' +
+          '<td class="nowrap">' + esc(d.date || '-') + '</td>' +
+          '<td class="nowrap">' + esc(d.flight || '-') + '</td>' +
+          '<td class="mono nowrap">' + esc(d.wb || '') + '</td>' +
+          '<td><div class="remark">' + esc(d.note || '') + '</div></td>' +
+          '</tr>';
+      }).join('');
+      body.innerHTML = '<div class="table-wrap box"><table><thead><tr>' +
+        '<th>差异类型</th><th>收运日期</th><th>航班号</th><th>运单号</th><th>说明</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+    $('btnSyncKnown').disabled = !(c.onlyOnline.length || c.onlySnapshot.length) || S.busy;
+  }
+
+  async function doSyncKnown(){
+    if (S.busy || !S.cmp) return;
+    var c = S.cmp;
+    if (!confirm('用线上台账（' + c.uniqueCount + ' 票运单）覆盖本机去重快照？\n\n只改本机 ledger_known.json，不会修改金山文档。')) return;
+    S.busy = true;
+    var btn = $('btnSyncKnown');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span> 更新中…';
+    var ok = false;
+    try {
+      var r = await api('/api/sync-known', { method:'POST', body:{} });
+      if (S.state) S.state.knownCount = r.knownCount;
+      $('knownNum').textContent = r.knownCount;
+      toast('本地快照已更新为 ' + r.knownCount + ' 票' + (S.scan ? '，建议重新扫描' : ''), 'ok');
+      ok = true;
+    } catch(e){ toast(e.message, 'err'); }
+    S.busy = false;
+    btn.innerHTML = '用线上台账更新本地快照';
+    if (ok) await doCompare();
+    else renderCompare();
+  }
+
+  /* ---------- 保存连接配置 ---------- */
+  async function saveConfig(){
+    try {
+      var payload = {
+        cargoBase: $('cargoBase').value.trim(),
+        userCode: $('userCode').value.trim()
+      };
+      var tok = $('cargoToken').value.trim();
+      if (tok) payload.cargoToken = tok;
+      await api('/api/config', { method:'POST', body: payload });
+      $('cargoToken').value = '';
+      toast('连接配置已保存', 'ok');
+    } catch(e){ toast(e.message, 'err'); }
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  function bind(){
+    $('btnScan').addEventListener('click', doScan);
+    $('btnSaveCfg').addEventListener('click', saveConfig);
+    $('btnPush').addEventListener('click', doPush);
+    $('btnCopyTsv').addEventListener('click', copyTsv);
+    $('btnDownTsv').addEventListener('click', downloadTsv);
+    $('btnCompare').addEventListener('click', doCompare);
+    $('btnSyncKnown').addEventListener('click', doSyncKnown);
+    $('btnTogglePw').addEventListener('click', function(){
+      var inp = $('cargoToken');
+      var show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      this.textContent = show ? '隐藏' : '显示';
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(t){
+      t.addEventListener('click', function(){ S.tab = t.getAttribute('data-tab'); if (S.scan) renderScan(); });
+    });
+    $('from').addEventListener('keydown', function(e){ if (e.key === 'Enter') doScan(); });
+    $('to').addEventListener('keydown', function(e){ if (e.key === 'Enter') doScan(); });
+    $('flight').addEventListener('keydown', function(e){ if (e.key === 'Enter') doScan(); });
+  }
+
+  function init(){
+    $('from').value = yestStr();
+    $('to').value = todayStr();
+    bind();
+    loadState();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

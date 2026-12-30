@@ -1,0 +1,11 @@
+{
+  "cargoBase": "http://61.145.253.220:7799",
+  "cargoToken": "在这里填货站接口 token",
+  "userCode": "2717757",
+  "kdocs": {
+    "fileId": "在这里填金山文档 fileId",
+    "fileName": "危险品收运台账.xlsx",
+    "worksheetId": 1,
+    "sheetName": "Sheet1"
+  }
+}
